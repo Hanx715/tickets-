@@ -84,6 +84,10 @@
 
       <!-- Acciones -->
       <div class="flex items-end gap-2 justify-start lg:justify-center">
+        <button id="delete-selected-btn"
+           class="bg-red-600 text-white px-4 h-10 rounded-md hover:bg-red-700 flex items-center">
+          Eliminar seleccionados
+        </button>
         <a id="exportBtn" href="/nurse/export"
            class="bg-yellow-500 text-white px-4 h-10 rounded-md hover:bg-yellow-600 flex items-center">
           Exportar CSV
@@ -495,6 +499,52 @@
         }
       } catch (err) {
         console.warn('nurse-take error', err);
+        alert('Error de conexión');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = prevText;
+      }
+    });
+
+    // 🔧 NUEVO: manejador para botón "Eliminar seleccionados"
+    document.getElementById('delete-selected-btn').addEventListener('click', async () => {
+      const ids = [...selected];
+      if (ids.length === 0) {
+        alert('No hay solicitudes seleccionadas.');
+        return;
+      }
+
+      const pwd = prompt('Ingresa la clave para confirmar la eliminación:');
+      if (pwd === null) return; // Si el usuario cancela
+
+      const btn = document.getElementById('delete-selected-btn');
+      const prevText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Eliminando...';
+
+      try {
+        const formData = new FormData();
+        formData.append('ids', ids.join(','));
+        formData.append('password', pwd);
+
+        const res = await fetch('/nurse/admin/delete_selected', {
+          method: 'POST',
+          body: formData,
+          headers: { 'X-Requested-With': 'fetch' }
+        });
+
+        const data = await res.json().catch(() => ({}));
+
+        if (!res.ok || !data.ok) {
+          alert(data.error || 'No se pudo eliminar.');
+        } else {
+          alert(`Se eliminaron ${data.deleted} solicitudes.`);
+          selected.clear();
+          saveSelected(selected);
+          await refreshTable();
+        }
+      } catch (err) {
+        console.warn('delete-selected error', err);
         alert('Error de conexión');
       } finally {
         btn.disabled = false;

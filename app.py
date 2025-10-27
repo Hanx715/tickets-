@@ -396,8 +396,8 @@ NURSE_SERVICIOS = [
     # Otro
     'Otro'
 ]
-NURSE_PRIORIDADES = ['rojo','naranja','amarillo','verde']
-NURSE_PERSONAL = ['Ana','Luis','María','Carlos']  # ajusta a tu equipo real
+NURSE_PRIORIDADES = ['rojo','amarillo','verde']
+NURSE_PERSONAL = ['Perla']
 
 PRIO_MAP = {p.lower(): p for p in NURSE_PRIORIDADES}
 def canon_prioridad(s: str):
@@ -405,24 +405,23 @@ def canon_prioridad(s: str):
 
 # Reglas automáticas de prioridad por servicio
 SERVICIO_PRIORIDAD = {
-    # Emergencia
-    'Curación': 'rojo',          # heridas graves/hemorragia, etc. (ajusta a tu operación)
-    'Desmayo': 'rojo',
-    'Convulsión': 'rojo',
-
-    # Alta
-    'Glucosa': 'naranja',
-    'Reacción alérgica': 'naranja',
-    'Ansiedad/Pánico': 'naranja',
-    'Traslado interno': 'naranja',
-
-    # Media / Baja
-    'Presión arterial': 'amarillo',
-    'Náusea/Vómito': 'verde',
-    'Dolor de cabeza': 'verde',
-
+    # Verde
+    'Cefalea leve': 'verde', 'Dolor muscular': 'verde', 'Emesis y diarrea sin deshidratación': 'verde',
+    'Enfermedad venérea aguda': 'verde', 'Tos crónica': 'verde', 'Signos de infección local': 'verde',
+    'Dolor en el epigastrio': 'verde', 'Dolor abdominal': 'verde', 'Faringitis': 'verde', 'Trauma o lesión menor': 'verde',
+    'Estrés emocional': 'verde', 'Dolor torácico no sugestivo': 'verde', 'Quemaduras de 1 grado': 'verde',
+    # Amarillo
+    'Cefalea moderada': 'amarillo', 'Dolor torácico': 'amarillo', 'Asma leve o moderada': 'amarillo',
+    'Sangrado leve o moderado': 'amarillo', 'Síncope': 'amarillo', 'Fiebre mayor a 38.5': 'amarillo',
+    'Reacción alérgica': 'amarillo', 'Diabetes descompensada': 'amarillo', 'Crisis hipertensiva': 'amarillo',
+    # Rojo
+    'Dificultad respiratoria severa': 'rojo', 'Estado de incontinencia': 'rojo',
+    'Ausencia de signos vitales': 'rojo', 'Trauma mayor': 'rojo', 'Hemorragia masiva': 'rojo',
+    'Problemas cardiorrespiratorios o neurológicos severos': 'rojo', 'Pérdida de extremidad': 'rojo',
+    'Quemaduras de 2 y 3 grado': 'rojo', 'Frialdad generalizada': 'rojo', 'Estado convulsivo': 'rojo',
+    'Ingesta de sustancias tóxicas o envenenamiento': 'rojo',
     # Default
-    'Otro': 'amarillo',
+    'Otro': 'verde',
 }
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -482,7 +481,7 @@ def nurse_table():
 
     # ── Orden deseado:
     #   1) Estado: nuevo (1), en curso (2), resuelto (3), cerrado (4)
-    #   2) Prioridad: rojo (1), naranja (2), amarillo (3), verde (4)
+    #   2) Prioridad: rojo (1), amarillo (2), verde (3)
     #   3) Antigüedad: id ASC
     status_order = (
         "CASE status "
@@ -494,9 +493,8 @@ def nurse_table():
     prio_order = (
         "CASE lower(prioridad) "
         "WHEN 'rojo' THEN 1 "
-        "WHEN 'naranja' THEN 2 "
-        "WHEN 'amarillo' THEN 3 "
-        "ELSE 4 END"
+        "WHEN 'amarillo' THEN 2 "
+        "ELSE 3 END"
     )
 
     sql = "SELECT * FROM nurse_tickets"
@@ -534,6 +532,23 @@ def nurse_table():
         'pending_ids': pending_ids
     })
 
+@app.route('/nurse/admin/delete_selected', methods=['POST'])
+def nurse_admin_delete_selected():
+    pwd = request.form.get('password', '')
+    ids_str = request.form.get('ids', '').strip()
+
+    if pwd != '3e2w1q':
+        return jsonify({'ok': False, 'error': 'Clave incorrecta.'}), 400
+
+    ids = [int(x) for x in ids_str.split(',') if x.isdigit()]
+    if not ids:
+        return jsonify({'ok': False, 'error': 'Sin IDs válidos.'}), 400
+
+    conn = get_db_connection()
+    qmarks = ','.join(['?'] * len(ids))
+    conn.execute(f"DELETE FROM nurse_tickets WHERE id IN ({qmarks})", ids)
+    conn.commit(); conn.close()
+    return jsonify({'ok': True, 'deleted': len(ids)})
 
 
 # AJAX: Tomar sin recargar ni navegar (evita “borrado” temporal de tabla)
