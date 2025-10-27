@@ -378,9 +378,23 @@ def export_tickets():
 # ENFERMERÍA — Catálogos y reglas
 # ──────────────────────────────────────────────────────────────────────────────
 NURSE_SERVICIOS = [
-    'Signos vitales','Curación','Medicamento','Glucosa',
-    'Presión arterial','Traslado interno','Ansiedad/Pánico',
-    'Reacción alérgica','Náusea/Vómito','Otro'
+    # Verde
+    'Cefalea leve', 'Dolor muscular', 'Emesis y diarrea sin deshidratación',
+    'Enfermedad venérea aguda', 'Tos crónica', 'Signos de infección local',
+    'Dolor en el epigastrio', 'Dolor abdominal', 'Faringitis', 'Trauma o lesión menor',
+    'Estrés emocional', 'Dolor torácico no sugestivo', 'Quemaduras de 1 grado',
+    # Amarillo
+    'Cefalea moderada', 'Dolor torácico', 'Asma leve o moderada',
+    'Sangrado leve o moderado', 'Síncope', 'Fiebre mayor a 38.5',
+    'Reacción alérgica', 'Diabetes descompensada', 'Crisis hipertensiva',
+    # Rojo
+    'Dificultad respiratoria severa', 'Estado de incontinencia',
+    'Ausencia de signos vitales', 'Trauma mayor', 'Hemorragia masiva',
+    'Problemas cardiorrespiratorios o neurológicos severos', 'Pérdida de extremidad',
+    'Quemaduras de 2 y 3 grado', 'Frialdad generalizada', 'Estado convulsivo',
+    'Ingesta de sustancias tóxicas o envenenamiento',
+    # Otro
+    'Otro'
 ]
 NURSE_PRIORIDADES = ['rojo','naranja','amarillo','verde']
 NURSE_PERSONAL = ['Ana','Luis','María','Carlos']  # ajusta a tu equipo real
