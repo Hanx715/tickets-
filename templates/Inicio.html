@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Portada de Servicios</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+
+<body class="bg-gray-100 pt-24">
+  <!-- Header fijo -->
+  <header class="fixed top-0 left-0 right-0 bg-blue-700 shadow-md z-50">
+    <div class="max-w-7xl mx-auto flex items-center justify-center px-4 py-3">
+      <div class="flex items-center gap-4">
+        <img src="{{ url_for('static', filename='unnamed.png') }}" alt="Logo" class="h-10 w-auto">
+        <h1 class="text-white text-xl font-bold tracking-wide">SHORELINE MARKETING</h1>
+      </div>
+    </div>
+  </header>
+
+  <!-- Contenido -->
+  <main class="max-w-6xl mx-auto p-6">
+    <!-- Bienvenida -->
+    <section class="bg-white rounded-xl shadow-lg p-6 mb-6">
+      <h2 class="text-2xl font-semibold text-gray-900">Bienvenido/a</h2>
+      <p class="mt-2 text-gray-600">
+        Selecciona un servicio para continuar. Tu solicitud se enviará directamente al área correspondiente.
+      </p>
+      <ul class="mt-3 text-sm text-gray-500 list-disc pl-5">
+        <li><strong>IT:</strong> problemas de equipo, red, sistemas, etc.</li>
+        <li><strong>Enfermería:</strong> atención, valoración y apoyo en sitio.</li>
+      </ul>
+    </section>
+
+    <!-- Tarjetas de servicio -->
+    <section class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <!-- IT -->
+      <article class="bg-white rounded-xl shadow-lg p-6 flex flex-col">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-bold">IT</div>
+          <h3 class="text-xl font-semibold text-gray-900">Soporte de TI</h3>
+        </div>
+        <p class="mt-3 text-gray-600">
+          Reporta un problema técnico o consulta el estado de los tickets del área de tecnología.
+        </p>
+        <div class="mt-5 flex flex-wrap gap-3">
+          <!-- Formulario IT: tu app lo sirve en "/" -->
+          <a href="{{ url_for('submit_ticket') }}"
+             class="inline-flex items-center justify-center h-11 px-4 rounded-md bg-blue-700 text-white hover:bg-blue-800">
+            Reportar problema
+          </a>
+
+        </div>
+      </article>
+
+      <!-- Enfermería -->
+      <article class="bg-white rounded-xl shadow-lg p-6 flex flex-col">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold">ENF</div>
+          <h3 class="text-xl font-semibold text-gray-900">Enfermería</h3>
+        </div>
+        <p class="mt-3 text-gray-600">
+          Solicita atención de enfermería. La prioridad se asigna automáticamente según el servicio.
+        </p>
+        <div class="mt-5 flex flex-wrap gap-3">
+          <!-- Formulario Enfermería -->
+          <a href="{{ url_for('nurse_new') }}"
+             class="inline-flex items-center justify-center h-11 px-4 rounded-md bg-emerald-600 text-white hover:bg-emerald-700">
+            Solicitar enfermería
+          </a>
+
+        </div>
+      </article>
+    </section>
+
+    <!-- Nota de privacidad -->
+    <section class="mt-6 text-xs text-gray-500">
+      * 
+    </section>
+  </main>
+</body>
+</html>

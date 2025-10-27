@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Dashboard Enfermería</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 pt-24 p-10">
+  <!-- Header fijo -->
+  <header class="fixed top-0 left-0 right-0 bg-blue-700 shadow-md z-50">
+    <div class="max-w-7xl mx-auto flex items-center justify-center px-4 py-3">
+      <div class="flex items-center gap-4">
+        <img src="{{ url_for('static', filename='unnamed.png') }}" alt="Logo" class="h-10 w-auto">
+        <h1 class="text-white text-xl font-bold tracking-wide">SHORELINE MARKETING</h1>
+      </div>
+    </div>
+  </header>
+
+  <div class="max-w-6xl mx-auto bg-white shadow-lg rounded-lg p-6 space-y-4">
+    <h1 class="text-2xl font-semibold">Solicitudes de Enfermería</h1>
+
+    <!-- Alerta sticky (cola por prioridad) -->
+    <div id="nurse-alert" class="hidden relative p-4 pl-12 rounded-md border-2 bg-red-50 text-red-800">
+      <div id="nurse-alert-dot" class="absolute left-4 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-red-600 text-white flex items-center justify-center shadow-md">!</div>
+      <div class="font-semibold" id="nurse-alert-title">Nueva solicitud URGENTE</div>
+      <div class="text-sm" id="nurse-alert-text"></div>
+      <button id="nurse-alert-close" class="absolute right-3 top-3 text-red-700 hover:text-red-900 text-sm">Cerrar</button>
+    </div>
+
+    {% if message %}
+      <div class="p-3 rounded flex items-center gap-2
+        {{ 'bg-green-100 border border-green-400 text-green-700' if category=='success'
+           else 'bg-red-100 border border-red-400 text-red-700' }}">
+        <span>{{ message }}</span>
+      </div>
+    {% endif %}
+
+    <!-- Barra superior: filtros + acciones -->
+    <div class="grid gap-3 lg:grid-cols-[1fr_auto] items-end">
+      <!-- Filtros -->
+      <div class="flex flex-wrap items-end gap-3">
+        <div>
+          <label for="statusFilter" class="block text-sm text-gray-700">Estado</label>
+          <select id="statusFilter" class="border rounded-md h-10 px-3 w-40">
+            <option value="todos"       {{ 'selected' if selected_status=='todos' }}>Todos</option>
+            <option value="nuevo"       {{ 'selected' if selected_status=='nuevo' }}>Nuevo</option>
+            <option value="en curso"    {{ 'selected' if selected_status=='en curso' }}>En curso</option>
+            <option value="resuelto"    {{ 'selected' if selected_status=='resuelto' }}>Resuelto</option>
+            <option value="cerrado"     {{ 'selected' if selected_status=='cerrado' }}>Cerrado</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="prioFilter" class="block text-sm text-gray-700">Prioridad</label>
+          <select id="prioFilter" class="border rounded-md h-10 px-3 w-44">
+            <option value="todas"     {{ 'selected' if selected_prio=='todas' }}>Todas</option>
+            {% for p in prioridades %}
+              <option value="{{ p }}" {{ 'selected' if selected_prio==p }}>{{ p|capitalize }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div>
+          <label for="svcFilter" class="block text-sm text-gray-700">Servicio</label>
+          <select id="svcFilter" class="border rounded-md h-10 px-3 w-56">
+            <option value="todos">Todos</option>
+            {% for s in servicios %}
+              <option value="{{ s }}">{{ s }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div>
+          <label for="staffFilter" class="block text-sm text-gray-700">Atendido por</label>
+          <select id="staffFilter" class="border rounded-md h-10 px-3 w-48">
+            <option value="todos" {{ 'selected' if selected_personal=='todos' }}>Todos</option>
+            {% for n in personal %}
+              <option value="{{ n }}" {{ 'selected' if selected_personal==n }}>{{ n }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <!-- Acciones -->
+      <div class="flex items-end gap-2 justify-start lg:justify-center">
+        <a id="exportBtn" href="/nurse/export"
+           class="bg-yellow-500 text-white px-4 h-10 rounded-md hover:bg-yellow-600 flex items-center">
+          Exportar CSV
+        </a>
+      </div>
+    </div>
+
+    <!-- Contador selección -->
+    <div class="text-sm text-gray-600">Seleccionados: <span id="sel-count">0</span></div>
+
+    <!-- Tabla -->
+    <div class="relative overflow-auto max-h-[70vh]">
+      <table class="min-w-full table-fixed text-sm">
+        <thead class="sticky top-0 z-10 bg-gray-200">
+          <tr>
+            <th class="px-3 py-2 text-center w-12">
+              <input id="check-all" type="checkbox" class="h-4 w-4">
+            </th>
+            <th class="px-3 py-2 text-left w-16">ID</th>
+            <th class="px-3 py-2 text-left w-28">Agente</th>
+            <th class="px-3 py-2 text-left w-[22rem]">Servicio</th>
+            <th class="px-3 py-2 text-left w-24">Prioridad</th>
+            <th class="px-3 py-2 text-left w-28">Estado</th>
+            <th class="px-3 py-2 text-left w-40 whitespace-nowrap">Hora</th>
+            <th class="px-3 py-2 text-center w-36 whitespace-nowrap">Atendido por</th>
+            <th class="px-3 py-2 text-left w-64">Acciones</th>
+            <th class="px-3 py-2 text-left w-60">Observaciones</th>
+            <th class="px-3 py-2 text-center w-14">Editar</th>
+          </tr>
+        </thead>
+
+        <tbody id="nurse-body" data-max-id="{{ tickets[0].id if tickets|length else 0 }}">
+          {# Se renderiza inicialmente, pero se sobreescribe con /nurse/table #}
+          {% include "_nurse_tbody.html" %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Modal Editar -->
+  <div id="edit-modal" class="fixed inset-0 hidden bg-black/40 backdrop-blur-sm z-50">
+    <div class="bg-white w-[38rem] max-w-[95vw] mx-auto mt-24 rounded-lg shadow-xl p-5">
+      <h2 class="text-lg font-semibold mb-3">Editar solicitud</h2>
+      <form id="edit-form" method="post" action="#">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-sm text-gray-700 mb-1">Agente</label>
+            <input id="edit-agente" name="agente_num" class="w-full border rounded-md h-10 px-2" placeholder="####" required>
+          </div>
+          <div>
+            <label class="block text-sm text-gray-700 mb-1">Servicio</label>
+            <select id="edit-servicio" name="servicio" class="w-full border rounded-md h-10 px-2" required>
+              <option value="" disabled>Elige servicio</option>
+              {% for s in servicios %}<option value="{{ s }}">{{ s }}</option>{% endfor %}
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm text-gray-700 mb-1">Prioridad</label>
+            <select id="edit-prioridad" name="prioridad" class="w-full border rounded-md h-10 px-2" required>
+              {% for p in prioridades %}<option value="{{ p }}">{{ p|capitalize }}</option>{% endfor %}
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm text-gray-700 mb-1">Estado</label>
+            <select id="edit-status" name="status" class="w-full border rounded-md h-10 px-2" required>
+              <option value="nuevo">nuevo</option>
+              <option value="en curso">en curso</option>
+              <option value="resuelto">resuelto</option>
+              <option value="cerrado">cerrado</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm text-gray-700 mb-1">Hora</label>
+            <input id="edit-hora" name="hora" type="datetime-local" class="w-full border rounded-md h-10 px-2">
+          </div>
+        </div>
+
+        <div id="resolved-fields" class="mt-3 grid grid-cols-2 gap-3 hidden">
+          <div>
+            <label class="block text-sm text-gray-700 mb-1">Atendido por</label>
+            <select id="edit-atendido" name="atendido_por" class="w-full border rounded-md h-10 px-2">
+              <option value="">—</option>
+              {% for n in personal %}<option value="{{ n }}">{{ n }}</option>{% endfor %}
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm text-gray-700 mb-1">Resultado</label>
+            <input id="edit-solucion" name="solucion" type="text" class="w-full border rounded-md h-10 px-2" placeholder="Descripción breve">
+          </div>
+        </div>
+
+        <div class="mt-3">
+          <label class="block text-sm text-gray-700 mb-1">Observaciones</label>
+          <textarea id="edit-observaciones" name="observaciones" rows="3" class="w-full border rounded-md p-2" placeholder="Notas operativas…"></textarea>
+        </div>
+
+        <div class="mt-5 flex justify-end gap-2">
+          <button type="button" id="edit-cancel" class="bg-gray-200 text-gray-800 px-4 h-10 rounded-md hover:bg-gray-300">Cancelar</button>
+          <button type="submit" class="bg-blue-600 text-white px-4 h-10 rounded-md hover:bg-blue-700">Guardar cambios</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <style>
+    .alert-pop { animation: alertPulse 1.2s ease-in-out infinite; }
+    @keyframes alertPulse { 0%{transform:scale(1)} 50%{transform:scale(1.015)} 100%{transform:scale(1)} }
+    .row-selected { background-color: #FEF9C3; }
+  </style>
+
+  <script>
+    // Elementos base
+    const bodyEl   = document.getElementById('nurse-body');
+    const statusEl = document.getElementById('statusFilter');
+    const prioEl   = document.getElementById('prioFilter');
+    const svcEl    = document.getElementById('svcFilter');
+    const staffEl  = document.getElementById('staffFilter');
+    const checkAll = document.getElementById('check-all');
+
+    // Alerta y cola
+    const alertEl   = document.getElementById('nurse-alert');
+    const alertDot  = document.getElementById('nurse-alert-dot');
+    const alertText = document.getElementById('nurse-alert-text');
+    const alertTitle= document.getElementById('nurse-alert-title');
+    const alertCloseBtn = document.getElementById('nurse-alert-close');
+
+    // Claves separadas
+    const LS_LAST_SEEN = 'nurse_lastSeenId';
+    const LS_QUEUE     = 'nurse_ticketAlertQueue';
+    const LS_SELECTED  = 'nurse_selectedIds';
+
+    let modalOpen = false;
+
+    // Helpers cola
+    const getLastSeen = () => parseInt(localStorage.getItem(LS_LAST_SEEN) || (bodyEl.getAttribute('data-max-id') || 0), 10);
+    const setLastSeen = (v) => localStorage.setItem(LS_LAST_SEEN, String(v || 0));
+    const getQueue = () => { try { return JSON.parse(localStorage.getItem(LS_QUEUE) || '[]'); } catch { return []; } };
+    const setQueue = (q) => localStorage.setItem(LS_QUEUE, JSON.stringify(q || []));
+    function enqueueNews(news){
+      if (!Array.isArray(news)) return;
+      const q = getQueue(); const ids = new Set(q.map(x=>x.id));
+      for (const n of news) if (!ids.has(n.id)) q.push(n);
+      setQueue(q);
+    }
+    const currentAlert = () => (getQueue()[0] || null);
+    function popCurrentAlert(){ const q=getQueue(); const r=q.shift(); setQueue(q); return r||null; }
+    function removeFromQueueById(id){ setQueue(getQueue().filter(x=>x.id!==id)); }
+    function showCurrentAlert(){
+      const cur=currentAlert();
+      if (!cur) { hideAlert(); return; }
+      // Color por prioridad
+      const prio = (cur.prioridad || '').toLowerCase();
+      alertEl.className = "relative p-4 pl-12 rounded-md border-2 " + (
+        prio==='rojo'    ? 'bg-red-50 text-red-800 border-red-600'
+      : prio==='naranja'? 'bg-orange-50 text-orange-800 border-orange-600'
+      : prio==='amarillo'? 'bg-yellow-50 text-yellow-800 border-yellow-400'
+      : 'bg-green-50 text-green-800 border-green-600'
+      );
+      alertDot.className = "absolute left-4 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full text-white flex items-center justify-center shadow-md " + (
+        prio==='rojo'    ? 'bg-red-600'
+      : prio==='naranja'? 'bg-orange-600'
+      : prio==='amarillo'? 'bg-yellow-500'
+      : 'bg-green-600'
+      );
+      alertTitle.textContent = (
+        prio==='rojo'    ? 'Nueva solicitud URGENTE'
+      : prio==='naranja'? 'Nueva solicitud de prioridad ALTA'
+      : prio==='amarillo'? 'Nueva solicitud de prioridad MEDIA'
+      : 'Nueva solicitud de prioridad BAJA'
+      );
+      alertText.textContent = `Agente ${cur.agente_num} — ${cur.servicio} (${cur.hora})`;
+      alertEl.classList.remove('hidden'); alertEl.classList.add('alert-pop');
+    }
+    function hideAlert(){ alertEl.classList.add('hidden'); alertEl.classList.remove('alert-pop'); }
+    alertCloseBtn.addEventListener('click', ()=>{ popCurrentAlert(); showCurrentAlert(); });
+
+    function pruneQueue(activeIds){
+      const set = new Set(activeIds || []);
+      const pruned = getQueue().filter(n => set.has(n.id));
+      setQueue(pruned);
+      showCurrentAlert();
+    }
+
+    // Selección
+    function getSelected(){ try { return new Set(JSON.parse(localStorage.getItem(LS_SELECTED) || '[]')); } catch { return new Set(); } }
+    function saveSelected(set){ localStorage.setItem(LS_SELECTED, JSON.stringify([...set])); }
+    const selected = getSelected();
+    function updateSelUI(){
+      document.getElementById('sel-count').textContent = selected.size;
+      bodyEl.querySelectorAll('tr').forEach(tr => tr.classList.remove('row-selected'));
+      bodyEl.querySelectorAll('.row-check').forEach(cb => {
+        const id = parseInt(cb.dataset.id,10);
+        cb.checked = selected.has(id);
+        if (cb.checked) cb.closest('tr')?.classList.add('row-selected');
+      });
+      const boxes = [...bodyEl.querySelectorAll('.row-check')];
+      checkAll.checked = boxes.length>0 && boxes.every(cb => cb.checked);
+      checkAll.indeterminate = boxes.some(cb => cb.checked) && !checkAll.checked;
+    }
+    function wireRowCheckboxes(){
+      bodyEl.querySelectorAll('.row-check').forEach(cb => {
+        const id = parseInt(cb.dataset.id,10);
+        cb.checked = selected.has(id);
+        if (cb.checked) cb.closest('tr')?.classList.add('row-selected');
+        cb.addEventListener('change', () => {
+          if (cb.checked) { selected.add(id); cb.closest('tr')?.classList.add('row-selected'); }
+          else { selected.delete(id); cb.closest('tr')?.classList.remove('row-selected'); }
+          saveSelected(selected); updateSelUI();
+        });
+      });
+    }
+    checkAll.addEventListener('change', ()=>{
+      const boxes = bodyEl.querySelectorAll('.row-check');
+      boxes.forEach(cb => {
+        const id = parseInt(cb.dataset.id,10);
+        cb.checked = checkAll.checked;
+        if (checkAll.checked) { selected.add(id); cb.closest('tr')?.classList.add('row-selected'); }
+        else { selected.delete(id); cb.closest('tr')?.classList.remove('row-selected'); }
+      });
+      saveSelected(selected); updateSelUI();
+    });
+
+    // Click en "Atendiendo" (enlace clásico) -> solo limpia la alerta local
+    document.addEventListener('click', (e) => {
+      const a = e.target.closest('[data-action="attend"]');
+      if (!a) return;
+      let id = a.dataset.ticketId ? parseInt(a.dataset.ticketId,10) : null;
+      if (!id) { const m = a.getAttribute('href')?.match(/\/nurse\/process\/(\d+)/); if (m) id = parseInt(m[1], 10); }
+      if (id) {
+        const cur = currentAlert();
+        if (cur && cur.id === id) hideAlert();
+        removeFromQueueById(id);
+      }
+    });
+
+    // Beep
+    function beep(duration=200, frequency=980) {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator(); const gain = ctx.createGain();
+        osc.type='square'; osc.frequency.value=frequency;
+        osc.connect(gain); gain.connect(ctx.destination); gain.gain.value=0.06;
+        osc.start(); setTimeout(()=>{osc.stop(); ctx.close();}, duration);
+      } catch {}
+    }
+
+    // Snapshot/restore para inputs embebidos (si los usas)
+    function snapshotInputs() {
+      const snap = {};
+      bodyEl.querySelectorAll('form[data-ticket-id]').forEach(form => {
+        const id = form.getAttribute('data-ticket-id'); snap[id] = {};
+        form.querySelectorAll('input, select, textarea').forEach(ctrl => { snap[id][ctrl.name] = ctrl.value; });
+        const active = document.activeElement; if (active && form.contains(active)) snap[id]._focus = active.name || '';
+      });
+      return snap;
+    }
+    function restoreInputs(snap) {
+      if (!snap) return;
+      bodyEl.querySelectorAll('form[data-ticket-id]').forEach(form => {
+        const id = form.getAttribute('data-ticket-id'); if (!snap[id]) return;
+        form.querySelectorAll('input, select, textarea').forEach(ctrl => {
+          if (snap[id][ctrl.name] !== undefined) ctrl.value = snap[id][ctrl.name];
+        });
+        if (snap[id]._focus) { const toFocus = form.querySelector(`[name="${snap[id]._focus}"]`); if (toFocus) toFocus.focus(); }
+      });
+    }
+
+    // Modal
+    const editModal   = document.getElementById('edit-modal');
+    const editForm    = document.getElementById('edit-form');
+    const fAgente     = document.getElementById('edit-agente');
+    const fServicio   = document.getElementById('edit-servicio');
+    const fPrioridad  = document.getElementById('edit-prioridad');
+    const fStatus     = document.getElementById('edit-status');
+    const fAtendido   = document.getElementById('edit-atendido');
+    const fSolucion   = document.getElementById('edit-solucion');
+    const fHora       = document.getElementById('edit-hora');
+    const fObs        = document.getElementById('edit-observaciones');
+    const resolvedBox = document.getElementById('resolved-fields');
+    const btnCancel   = document.getElementById('edit-cancel');
+
+    const setSelectValue = (sel, val) => { if(!sel) return; const t=(val||'').toString().toLowerCase(); let ok=false; for(const o of sel.options){ if(o.value.toLowerCase()===t){ o.selected=true; ok=true; break; } } if(!ok) sel.selectedIndex=-1; };
+    const dbToInput = (s) => !s ? '' : s.replace(' ', 'T').slice(0,16);
+    function toggleResolvedFields() {
+      const isResolved = fStatus.value === 'resuelto';
+      resolvedBox.classList.toggle('hidden', !isResolved);
+      fAtendido.required  = isResolved;
+      fSolucion.required  = isResolved;
+      if (!isResolved) { fAtendido.value = ''; fSolucion.value = ''; }
+    }
+    function openEditModal(data) {
+      modalOpen = true;
+      editForm.action = `/nurse/edit/${data.id}`;
+      fAgente.value   = data.agente_num || '';
+      setSelectValue(fServicio,  data.servicio);
+      setSelectValue(fPrioridad, data.prioridad);
+      fStatus.value   = (data.status || 'nuevo');
+      setSelectValue(fAtendido,  data.atendido);
+      fSolucion.value = data.solucion || '';
+      fHora.value     = dbToInput(data.hora || '');
+      fObs.value      = data.observaciones || '';
+      toggleResolvedFields();
+      editModal.classList.remove('hidden');
+    }
+    function closeEditModal(){ modalOpen=false; editModal.classList.add('hidden'); }
+    btnCancel.addEventListener('click', closeEditModal);
+    document.addEventListener('keydown', (e)=>{ if(e.key==='Escape') closeEditModal(); });
+    fStatus.addEventListener('change', toggleResolvedFields);
+    document.addEventListener('click', (e)=>{
+      const btn = e.target.closest('button[data-action="edit"]'); if(!btn) return;
+      let payload = {}; try { payload = btn.dataset.edit ? JSON.parse(btn.dataset.edit) : {}; } catch {}
+      if (!payload.id) return;
+      openEditModal(payload);
+    });
+
+    // Refresh (pausado con modal)
+    async function refreshTable() {
+      if (modalOpen) return;
+      const status = statusEl.value || 'todos';
+      const prio   = prioEl.value   || 'todas';
+      const svc    = svcEl.value    || 'todos';
+      const staff  = staffEl.value  || 'todos';
+      const beforeSnap = snapshotInputs();
+      const lastSeen = getLastSeen();
+
+      try {
+        const u = new URL('/nurse/table', window.location.origin);
+        u.searchParams.set('status', status);
+        u.searchParams.set('prio', prio);
+        u.searchParams.set('svc',  svc);
+        u.searchParams.set('staff', staff);
+        u.searchParams.set('since_id', lastSeen);
+
+        const res = await fetch(u, { cache: 'no-store' });
+        const data = await res.json();
+
+        bodyEl.innerHTML = data.html;
+        bodyEl.setAttribute('data-max-id', data.max_id_global || 0);
+
+        // limpiar selección de IDs que ya no están
+        const present = new Set([...bodyEl.querySelectorAll('.row-check')].map(cb => parseInt(cb.dataset.id,10)));
+        const sel = new Set(JSON.parse(localStorage.getItem(LS_SELECTED) || '[]'));
+        [...sel].forEach(id => { if (!present.has(id)) sel.delete(id); });
+        localStorage.setItem(LS_SELECTED, JSON.stringify([...sel]));
+
+        wireRowCheckboxes();
+        updateSelUI();
+
+        if (Array.isArray(data.pending_ids)) pruneQueue(data.pending_ids);
+        if (Array.isArray(data.news) && data.news.length) {
+          enqueueNews(data.news);
+          if (data.news.some(n => ['rojo','naranja'].includes((n.prioridad||'').toLowerCase()))) beep();
+          showCurrentAlert();
+        }
+        if (typeof data.max_id_global === 'number') setLastSeen(Math.max(lastSeen, data.max_id_global));
+
+        restoreInputs(beforeSnap);
+      } catch (e) {
+        console.warn('refresh error', e);
+      }
+    }
+
+    function syncQueryString() {
+      const u = new URL(window.location.href);
+      u.searchParams.set('status', statusEl.value || 'todos');
+      u.searchParams.set('prio',   prioEl.value   || 'todas');
+      u.searchParams.set('svc',    svcEl.value    || 'todos');
+      u.searchParams.set('staff',  staffEl.value  || 'todos');
+      window.history.replaceState({}, '', u);
+    }
+    statusEl.addEventListener('change', ()=>{ syncQueryString(); refreshTable(); });
+    prioEl.addEventListener('change',   ()=>{ syncQueryString(); refreshTable(); });
+    svcEl.addEventListener('change',    ()=>{ syncQueryString(); refreshTable(); });
+    staffEl.addEventListener('change',  ()=>{ syncQueryString(); refreshTable(); });
+
+    // Al cargar
+    wireRowCheckboxes(); updateSelUI(); showCurrentAlert();
+    setInterval(refreshTable, 5000);
+    window.addEventListener('DOMContentLoaded', () => refreshTable());
+
+    // 🔧 NUEVO: manejador AJAX para botón "Tomar"
+    document.addEventListener('click', async (e) => {
+      const btn = e.target.closest('[data-action="nurse-take"]');
+      if (!btn) return;
+
+      const id = parseInt(btn.dataset.id, 10);
+      if (!id) return;
+
+      // deshabilitar mientras procesa
+      const prevText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = '...';
+
+      try {
+        const res = await fetch(`/nurse/api/process/${id}`, {
+          method: 'POST',
+          headers: { 'X-Requested-With': 'fetch' }
+        });
+        const data = await res.json().catch(() => ({}));
+
+        if (!res.ok || !data.ok) {
+          alert(data.error || 'No se pudo tomar la solicitud');
+        } else {
+          // limpiar alerta si corresponde y refrescar tabla
+          const cur = currentAlert();
+          if (cur && cur.id === id) hideAlert();
+          removeFromQueueById(id);
+          await refreshTable();
+        }
+      } catch (err) {
+        console.warn('nurse-take error', err);
+        alert('Error de conexión');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = prevText;
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Solicitar Enfermería</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 pt-24 p-10">
+  <!-- Header fijo -->
+  <header class="fixed top-0 left-0 right-0 bg-blue-700 shadow-md z-50">
+    <div class="max-w-7xl mx-auto flex items-center justify-center px-4 py-3">
+      <div class="flex items-center gap-4">
+        <img src="{{ url_for('static', filename='unnamed.png') }}" alt="Logo" class="h-10 w-auto">
+        <h1 class="text-white text-xl font-bold tracking-wide">SHORELINE MARKETING</h1>
+      </div>
+    </div>
+  </header>
+
+  <div class="max-w-xl mx-auto bg-white shadow-lg rounded-lg p-6 space-y-5">
+    <h1 class="text-2xl font-semibold">Solicitar atención de Enfermería</h1>
+
+    {% if message %}
+      <div role="status" aria-live="polite"
+           class="p-3 rounded mb-4
+                  {{ 'bg-green-100 border border-green-400 text-green-700' if category=='success'
+                     else 'bg-red-100 border border-red-400 text-red-700' }}">
+        {{ message }}
+      </div>
+    {% endif %}
+
+    <form method="post" class="space-y-4" id="nurse-form" autocomplete="off">
+      <div>
+        <label class="block text-sm text-gray-700 mb-1" for="agente_num">Número de agente</label>
+        <input id="agente_num" name="agente_num" required placeholder="Ej. 2255 o E21"
+               class="w-full border rounded-md h-11 px-3" autocomplete="off" />
+      </div>
+
+      <div>
+        <label class="block text-sm text-gray-700 mb-1" for="servicio">Servicio requerido</label>
+        <select id="servicio" name="servicio" required class="w-full border rounded-md h-11 px-3">
+          <option value="" disabled selected>Elige servicio</option>
+          {% for s in servicios %}<option value="{{ s }}">{{ s }}</option>{% endfor %}
+        </select>
+        <p class="text-xs text-gray-500 mt-1">
+          La prioridad se asigna automáticamente por el sistema según el servicio.
+        </p>
+      </div>
+
+      <div>
+        <label class="block text-sm text-gray-700 mb-1" for="observaciones">Observaciones (opcional)</label>
+        <textarea id="observaciones" name="observaciones" rows="3"
+                  class="w-full border rounded-md p-3"
+                  placeholder="Describe brevemente síntomas o contexto…"></textarea>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <button id="submit-btn"
+                class="bg-blue-700 text-white px-5 h-11 rounded-md hover:bg-blue-800 disabled:opacity-60"
+                type="submit">Enviar solicitud</button>
+      </div>
+
+      <p class="text-xs text-gray-500 mt-2">
+        Tus datos se envían únicamente al área de enfermería. Nadie más puede ver tus solicitudes.
+      </p>
+    </form>
+  </div>
+
+  <script>
+    // Autofocus + bloqueo de doble envío
+    window.addEventListener('DOMContentLoaded', () => {
+      const input = document.getElementById('agente_num');
+      if (input) input.focus();
+
+      const form = document.getElementById('nurse-form');
+      const btn  = document.getElementById('submit-btn');
+      if (form && btn) {
+        form.addEventListener('submit', () => {
+          btn.disabled = true;
+          btn.textContent = 'Enviando...';
+        });
+      }
+    });
+  </script>
+</body>
+</html>
